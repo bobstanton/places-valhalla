@@ -1,3 +1,3 @@
 export * from './ValhallaClient';
+export * from './ValhallaTrace';
 export * from './ValhallaRouteOverlayService';
-export * from './StadiaRouteOverlayService';

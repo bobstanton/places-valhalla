@@ -21,13 +21,13 @@ export class ValhallaElevationService extends ElevationServiceBase {
     return "valhalla";
   }
 
-  protected assertApiKeyConfigured(): void {}
+  protected override assertApiKeyConfigured(): void {}
 
   protected async getElevationForPoints(coordinates: Coordinate[]): Promise<Meters[]> {
-    const response = await this.client.postJson("height", {
+    const response = await this.client.postJson<HeightResponse>("height", {
       shape: coordinates.map(({ latitude, longitude }) => ({ lat: latitude, lon: longitude })),
       height_precision: 2,
-    }, `${coordinates.length} points`) as HeightResponse;
+    }, `${coordinates.length} points`);
 
     if (!Array.isArray(response.height) || response.height.length !== coordinates.length) {
       throw new Error("Valhalla returned an unexpected elevation response.");

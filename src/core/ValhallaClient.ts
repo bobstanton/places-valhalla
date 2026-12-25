@@ -1,4 +1,5 @@
-import { FixedIntervalRateLimiter, formatProviderApiError, tryParseProviderErrorJson, valhallaErrorFromBody } from "places-shared/services";
+import { FixedIntervalRateLimiter, formatProviderApiError, tryParseProviderErrorJson } from "places-shared/services";
+import { valhallaErrorFromBody } from "./ValhallaTrace";
 import { trimBaseUrl, type ProviderSettings, type RouteHttpClient } from "places-shared/services";
 
 export const DEFAULT_VALHALLA_BASE_URL = "https://valhalla1.openstreetmap.de";
@@ -30,7 +31,7 @@ export class ValhallaClient {
     return `${this.getBaseUrl()}/${operation}`;
   }
 
-  async postJson(operation: string, body: unknown, requestSummary?: string): Promise<unknown> {
+  async postJson<T>(operation: string, body: unknown, requestSummary?: string): Promise<T> {
     await this.waitForRequest();
     const response = await this.http({
       url: this.operationUrl(operation),
@@ -54,7 +55,7 @@ export class ValhallaClient {
       }));
     }
 
-    return response.json;
+    return response.json as T;
   }
 
   protected getBaseUrl(): string {

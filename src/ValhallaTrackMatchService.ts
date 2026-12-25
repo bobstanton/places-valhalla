@@ -1,21 +1,14 @@
 import type { Coordinate } from "places-shared/geo";
 import type { IPlaceExtensionSettings } from "places-shared/settings";
-import { type ITrackMatchService, type TrackMatchOptions, type TrackMatchResult, aggregateTraceEdges, downsampleTrackForTrace, VALHALLA_TRACE_EDGE_ATTRIBUTES } from "places-shared/services";
+import { type ITrackMatchService, type TrackMatchOptions, type TrackMatchResult, aggregateTraceEdges } from "places-shared/services";
+import { type ValhallaTraceEdge, downsampleTrackForTrace, toTraceEdges, VALHALLA_TRACE_EDGE_ATTRIBUTES } from "places-valhalla/core";
 import { km } from "places-shared/units";
 import { PolylineCodec } from "places-shared/track";
 import { logger } from "places-shared/utils";
 import { ValhallaClient } from "./ValhallaClient";
 
 interface TraceAttributesResponse {
-  edges?: Array<{
-    names?: string[];
-    length?: number;
-    use?: string;
-    surface?: string;
-    road_class?: string;
-    begin_shape_index?: number;
-    end_shape_index?: number;
-  }>;
+  edges?: ValhallaTraceEdge[];
   // Matched-path polyline (precision 6) the edge shape indices refer to.
   shape?: string;
 }
@@ -33,7 +26,7 @@ export class ValhallaTrackMatchService implements ITrackMatchService {
     return true;
   }
 
-  async matchTrack(coordinates: Coordinate[], options?: TrackMatchOptions): Promise<TrackMatchResult> {
+  async matchTrack(coordinates: Coordinate[], options: TrackMatchOptions): Promise<TrackMatchResult> {
     if (coordinates.length < 2) {
       return { ways: [], totalLengthKm: km(0), provider: this.providerId };
     }
@@ -42,22 +35,22 @@ export class ValhallaTrackMatchService implements ITrackMatchService {
       lat: latitude,
       lon: longitude,
     }));
-    const response = await this.client.postJson("trace_attributes", {
+    const response = await this.client.postJson<TraceAttributesResponse>("trace_attributes", {
       shape,
-      costing: options?.costing ?? "pedestrian",
+      costing: options.costing,
       shape_match: "map_snap",
       units: "km",
       filters: {
         action: "include",
         attributes: VALHALLA_TRACE_EDGE_ATTRIBUTES,
       },
-    }, `${options?.costing ?? "pedestrian"}, ${shape.length} points`) as TraceAttributesResponse;
+    }, `${options.costing}, ${shape.length} points`);
 
     const edges = response.edges ?? [];
 
     logger.scope("Valhalla").debug(`trace_attributes matched ${edges.length} edges from ${shape.length} shape points`);
     const matchedShape = response.shape ? PolylineCodec.decode(response.shape, 6) : undefined;
 
-    return aggregateTraceEdges(edges, this.providerId, shape.length, matchedShape);
+    return aggregateTraceEdges(toTraceEdges(edges), this.providerId, shape.length, matchedShape);
   }
 }

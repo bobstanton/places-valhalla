@@ -40,13 +40,13 @@ export class ValhallaRouteOverlayService implements RouteOverlayService {
       if (route.length < 2) continue;
 
       const operation = request.optimize ? "optimized_route" : "route";
-      const response = await this.client.postJson(operation, {
+      const response = await this.client.postJson<{ trip?: ValhallaTrip }>(operation, {
         id: `route-${routeIndex + 1}`,
         locations: route.map(({ latitude, longitude }) => ({ lat: latitude, lon: longitude })),
         costing: mapTravelMode(request.mode, VALHALLA_COSTINGS),
         directions_type: "none",
         units: "kilometers",
-      }, `${request.mode}, ${route.length} waypoints`) as { trip?: ValhallaTrip };
+      }, `${request.mode}, ${route.length} waypoints`);
 
       const trip = response.trip;
       const coordinates: number[][] = [];
@@ -85,7 +85,7 @@ export class ValhallaRouteOverlayService implements RouteOverlayService {
 
     for (const center of request.centers) {
       const colors = getIsochroneStyleColors(request.ranges.length, request.style);
-      const response = await this.client.postJson("isochrone", {
+      const response = await this.client.postJson<GeoJSON.FeatureCollection>("isochrone", {
         locations: [{ lat: center.latitude, lon: center.longitude }],
         costing: mapTravelMode(request.mode, VALHALLA_COSTINGS),
         polygons: request.polygons,
@@ -94,7 +94,7 @@ export class ValhallaRouteOverlayService implements RouteOverlayService {
             request.rangeType === "time" ? range : range / 1000,
           color: colors[index].replace(/^#/, ""),
         })),
-      }, `${request.mode}, ${request.rangeType} ranges ${request.ranges.join(", ")}`) as GeoJSON.FeatureCollection;
+      }, `${request.mode}, ${request.rangeType} ranges ${request.ranges.join(", ")}`);
 
       for (const feature of response.features ?? []) {
         const contour = Number(feature.properties?.contour);

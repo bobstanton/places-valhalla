@@ -1,7 +1,9 @@
 import { App, Plugin } from "obsidian";
 import type { IPlaceExtensionSettings, IPlacesExtensionHostSettings } from "places-shared/settings";
 import { type ExtensionSettingsGroup, type IPlacePluginExtension, type IPlacePluginExtensionExports, PLACES_EXTENSION_API_VERSION, registerPlaceExtensionLifecycle } from "places-shared/obsidian/services";
-import { scalarToString, Utilities, configureRequestLogging } from "places-shared/utils";
+import { scalarToString, configureRequestLogging } from "places-shared/utils";
+import { baseUrlSettingItem } from "places-shared/obsidian/ui";
+import { PROVIDER_ICON } from "./provider-icon";
 import { DEFAULT_VALHALLA_BASE_URL } from "./ValhallaClient";
 import { ValhallaElevationService } from "./ValhallaElevationService";
 import { ValhallaRouteOverlayService } from "./ValhallaRouteOverlayService";
@@ -13,13 +15,13 @@ const DEFAULT_SETTINGS: IPlaceExtensionSettings = {
 };
 
 export default class ValhallaPlugin extends Plugin implements IPlacePluginExtension {
-  onload(): void {
-    registerPlaceExtensionLifecycle(this);
+  readonly settingsDefaults = DEFAULT_SETTINGS;
+  override onload(): void {
+    registerPlaceExtensionLifecycle(this, PROVIDER_ICON);
   }
 
   getPlaceExports(_app: App, extensionSettings: IPlaceExtensionSettings, mainSettings: IPlacesExtensionHostSettings): IPlacePluginExtensionExports {
     configureRequestLogging(mainSettings.developerMode);
-    Utilities.applyDefaults(extensionSettings, DEFAULT_SETTINGS);
 
     return {
       apiVersion: PLACES_EXTENSION_API_VERSION,
@@ -37,12 +39,9 @@ export default class ValhallaPlugin extends Plugin implements IPlacePluginExtens
   private settingsGroup(settings: IPlaceExtensionSettings): ExtensionSettingsGroup {
     return {
       heading: "Valhalla",
+      reloadOn: ["baseUrl"],
       displayValue: () => settings.baseUrl === DEFAULT_VALHALLA_BASE_URL ? "Public service" : "Custom service",
-      items: [{
-        name: "Base URL",
-        desc: "Valhalla API endpoint.",
-        control: { type: "text", key: "baseUrl", defaultValue: DEFAULT_VALHALLA_BASE_URL },
-      }],
+      items: [baseUrlSettingItem(DEFAULT_VALHALLA_BASE_URL)],
       setValue: (key, value) => {
         const text = scalarToString(value).trim();
 

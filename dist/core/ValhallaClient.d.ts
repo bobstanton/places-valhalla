@@ -7,6 +7,6 @@ export declare class ValhallaClient {
     private readonly waitForRequest;
     constructor(settings: ProviderSettings, http: RouteHttpClient, waitForRequest?: () => Promise<void>);
     protected operationUrl(operation: string): string;
-    postJson(operation: string, body: unknown, requestSummary?: string): Promise<unknown>;
+    postJson<T>(operation: string, body: unknown, requestSummary?: string): Promise<T>;
     protected getBaseUrl(): string;
 }
