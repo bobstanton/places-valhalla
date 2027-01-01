@@ -1,16 +1,25 @@
+import { checkedResponse, arrayOf, nullable, isFiniteNumber, isText, optional, shape } from 'places-shared/utils';
+import { isGeoJsonFeatureCollection } from 'places-shared/geo';
+import { travelMatrixOverlay } from "places-shared/services";
 import { decode as decodePolyline } from "@googlemaps/polyline-codec";
 import type * as GeoJSON from "geojson";
 import type { ProviderSettings, RouteHttpClient } from "places-shared/services";
 import { type DirectionsOverlayRequest, type IsochroneOverlayRequest, type RouteOverlayCapabilities, type RouteOverlayService, type RouteWaypoint, appendDirectionsRouteFeatures, buildDirectionsRouteFeature, buildRouteLegMetrics, decorateIsochroneFeatureProperties, formatIsochroneFeatureName, formatRouteDistance, getIsochroneStyleColors, mapTravelMode } from "places-shared/services";
 import { ValhallaClient } from "./ValhallaClient";
 
+const number = optional(isFiniteNumber);
+const text = optional(isText);
+const summary = optional(shape({ length: number, time: number }));
+
+const isTripResponse = shape({
+  trip: optional(shape({
+    locations: optional(arrayOf(shape({ original_index: number }))),
+    legs: optional(arrayOf(shape({ shape: text, summary }))), summary,
+  })),
+});
+
 export const VALHALLA_COSTINGS = { walk: "pedestrian", bike: "bicycle", drive: "auto" } as const;
 
-interface ValhallaTrip {
-  locations?: Array<{ original_index?: number }>;
-  legs?: Array<{ shape?: string; summary?: { length?: number; time?: number } }>;
-  summary?: { length?: number; time?: number };
-}
 
 export class ValhallaRouteOverlayService implements RouteOverlayService {
   private readonly client: ValhallaClient;
@@ -25,13 +34,21 @@ export class ValhallaRouteOverlayService implements RouteOverlayService {
 
   getCapabilities(): RouteOverlayCapabilities {
     return {
-      routeOptimization: true,
+      matrix: true, routeOptimization: true,
       distanceIsochrones: true,
       polygonIsochrones: true,
     };
   }
 
   async getDirectionsOverlay(request: DirectionsOverlayRequest): Promise<GeoJSON.FeatureCollection> {
+    if (request.matrix) return travelMatrixOverlay(request, async points => {
+      const [source, ...targets] = points.map(p => ({ lat: p.latitude, lon: p.longitude }));
+      const result = checkedResponse(await this.client.postJson("sources_to_targets", {
+        sources: [source], targets, costing: mapTravelMode(request.mode, VALHALLA_COSTINGS), units: "kilometers",
+      }), shape({ sources_to_targets: arrayOf(arrayOf(shape({ time: nullable(isFiniteNumber), distance: nullable(isFiniteNumber) }))) }), 'Valhalla');
+      const row = result.sources_to_targets[0];
+      return { durations: [row.map(cell => cell.time)], distances: [row.map(cell => cell.distance === null ? null : cell.distance * 1000)] };
+    });
     const features: GeoJSON.Feature[] = [];
 
     for (let routeIndex = 0; routeIndex < request.routes.length; routeIndex++) {
@@ -40,13 +57,13 @@ export class ValhallaRouteOverlayService implements RouteOverlayService {
       if (route.length < 2) continue;
 
       const operation = request.optimize ? "optimized_route" : "route";
-      const response = await this.client.postJson<{ trip?: ValhallaTrip }>(operation, {
+      const response = checkedResponse(await this.client.postJson(operation, {
         id: `route-${routeIndex + 1}`,
         locations: route.map(({ latitude, longitude }) => ({ lat: latitude, lon: longitude })),
         costing: mapTravelMode(request.mode, VALHALLA_COSTINGS),
         directions_type: "none",
         units: "kilometers",
-      }, `${request.mode}, ${route.length} waypoints`);
+      }, `${request.mode}, ${route.length} waypoints`), isTripResponse, 'Valhalla');
 
       const trip = response.trip;
       const coordinates: number[][] = [];
@@ -85,7 +102,7 @@ export class ValhallaRouteOverlayService implements RouteOverlayService {
 
     for (const center of request.centers) {
       const colors = getIsochroneStyleColors(request.ranges.length, request.style);
-      const response = await this.client.postJson<GeoJSON.FeatureCollection>("isochrone", {
+      const response = checkedResponse(await this.client.postJson("isochrone", {
         locations: [{ lat: center.latitude, lon: center.longitude }],
         costing: mapTravelMode(request.mode, VALHALLA_COSTINGS),
         polygons: request.polygons,
@@ -94,7 +111,7 @@ export class ValhallaRouteOverlayService implements RouteOverlayService {
             request.rangeType === "time" ? range : range / 1000,
           color: colors[index].replace(/^#/, ""),
         })),
-      }, `${request.mode}, ${request.rangeType} ranges ${request.ranges.join(", ")}`);
+      }, `${request.mode}, ${request.rangeType} ranges ${request.ranges.join(", ")}`), isGeoJsonFeatureCollection, 'Valhalla');
 
       for (const feature of response.features ?? []) {
         const contour = Number(feature.properties?.contour);

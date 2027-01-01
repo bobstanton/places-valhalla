@@ -1,17 +1,13 @@
+import { checkedResponse } from 'places-shared/utils';
+import { isTraceResponse } from 'places-valhalla/core';
 import type { IPlaceExtensionSettings } from "places-shared/settings";
 import { type ISnapService, type SnapRequest, type SnapResult, type SnapOptionSupport } from "places-shared/services";
 import { ValhallaClient } from "./ValhallaClient";
 
-import { type ValhallaMatchedPoint, VALHALLA_COSTINGS, buildValhallaTraceBody, toSnapResult, type ValhallaTraceEdge } from 'places-valhalla/core';
+import { VALHALLA_COSTINGS, buildValhallaTraceBody, toSnapResult } from 'places-valhalla/core';
 
 const VALHALLA_SNAP_SUPPORT: SnapOptionSupport = { costing: true, costingOptions: true, timestamps: true, shapeMatch: true, traceOptions: true, wayDetails: true };
 
-interface TraceResponse {
-  matched_points?: ValhallaMatchedPoint[];
-  // Polyline6 of the matched path, following way geometry rather than the input points.
-  shape?: string;
-  edges?: ValhallaTraceEdge[];
-}
 
 export class ValhallaSnapService implements ISnapService {
   private readonly client: ValhallaClient;
@@ -30,7 +26,7 @@ export class ValhallaSnapService implements ISnapService {
 
   async snapPoints(request: SnapRequest): Promise<SnapResult> {
     const body = buildValhallaTraceBody(request, VALHALLA_COSTINGS);
-    const response = await this.client.postJson<TraceResponse>("trace_attributes", body, `${request.mode}, ${request.points.length} points`);
+    const response = checkedResponse(await this.client.postJson("trace_attributes", body, `${request.mode}, ${request.points.length} points`), isTraceResponse, 'Valhalla');
 
     return toSnapResult({
       provider: "Valhalla",

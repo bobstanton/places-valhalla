@@ -31,8 +31,8 @@ export class ValhallaClient {
     return `${this.getBaseUrl()}/${operation}`;
   }
 
-  async postJson<T>(operation: string, body: unknown, requestSummary?: string): Promise<T> {
-    await this.waitForRequest();
+  async postJson(operation: string, body: unknown, requestSummary?: string): Promise<unknown> {
+    if (this.waitForRequest !== waitForPublicValhallaRequest || new URL(this.getBaseUrl()).hostname === new URL(DEFAULT_VALHALLA_BASE_URL).hostname) await this.waitForRequest();
     const response = await this.http({
       url: this.operationUrl(operation),
       method: "POST",
@@ -55,14 +55,16 @@ export class ValhallaClient {
       }));
     }
 
-    return response.json as T;
+    const data: unknown = response.json;
+
+    return data;
   }
 
   protected getBaseUrl(): string {
     return trimBaseUrl(
       this.settings.baseUrl,
       DEFAULT_VALHALLA_BASE_URL,
-      /\/(?:trace_attributes|trace_route|route|optimized_route|isochrone|height)\/?$/,
+      /\/(?:trace_attributes|trace_route|route|optimized_route|isochrone|sources_to_targets|height)\/?$/,
     );
   }
 }

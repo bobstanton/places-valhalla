@@ -1,17 +1,14 @@
+import { checkedResponse } from 'places-shared/utils';
+import { isTraceResponse } from 'places-valhalla/core';
 import type { Coordinate } from "places-shared/geo";
 import type { IPlaceExtensionSettings } from "places-shared/settings";
 import { type ITrackMatchService, type TrackMatchOptions, type TrackMatchResult, aggregateTraceEdges } from "places-shared/services";
-import { type ValhallaTraceEdge, downsampleTrackForTrace, toTraceEdges, VALHALLA_TRACE_EDGE_ATTRIBUTES } from "places-valhalla/core";
+import { downsampleTrackForTrace, toTraceEdges, VALHALLA_TRACE_EDGE_ATTRIBUTES } from "places-valhalla/core";
 import { km } from "places-shared/units";
 import { PolylineCodec } from "places-shared/track";
 import { logger } from "places-shared/utils";
 import { ValhallaClient } from "./ValhallaClient";
 
-interface TraceAttributesResponse {
-  edges?: ValhallaTraceEdge[];
-  // Matched-path polyline (precision 6) the edge shape indices refer to.
-  shape?: string;
-}
 
 export class ValhallaTrackMatchService implements ITrackMatchService {
   readonly providerId = "valhalla";
@@ -35,7 +32,7 @@ export class ValhallaTrackMatchService implements ITrackMatchService {
       lat: latitude,
       lon: longitude,
     }));
-    const response = await this.client.postJson<TraceAttributesResponse>("trace_attributes", {
+    const response = checkedResponse(await this.client.postJson("trace_attributes", {
       shape,
       costing: options.costing,
       shape_match: "map_snap",
@@ -44,7 +41,7 @@ export class ValhallaTrackMatchService implements ITrackMatchService {
         action: "include",
         attributes: VALHALLA_TRACE_EDGE_ATTRIBUTES,
       },
-    }, `${options.costing}, ${shape.length} points`);
+    }, `${options.costing}, ${shape.length} points`), isTraceResponse, 'Valhalla');
 
     const edges = response.edges ?? [];
 

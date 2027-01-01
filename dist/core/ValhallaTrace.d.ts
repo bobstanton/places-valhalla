@@ -2,6 +2,24 @@ import type { Coordinate } from "places-shared/geo";
 import { type SnapRequest, type SnapResult, type TraceEdge } from "places-shared/services";
 import type { UnitsSystem } from "places-shared/units";
 export declare const VALHALLA_MAX_SHAPE_POINTS = 1500;
+export declare const isTraceResponse: (value: unknown) => value is {
+    shape: string | undefined;
+    matched_points: {
+        lat: number | undefined;
+        lon: number | undefined;
+        type: string | undefined;
+        edge_index: number | undefined;
+    }[] | undefined;
+    edges: {
+        names: string[] | undefined;
+        length: number | undefined;
+        use: string | undefined;
+        surface: string | undefined;
+        road_class: string | undefined;
+        begin_shape_index: number | undefined;
+        end_shape_index: number | undefined;
+    }[] | undefined;
+};
 export interface ValhallaTraceEdge {
     names?: string[];
     length?: number;

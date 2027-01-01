@@ -3,9 +3,21 @@ import { PolylineCodec } from "places-shared/track";
 import { sampleTrace, formatProviderResponseShapeError, mapTravelMode, shouldSendTimestamps, type SnapMatchedEdge, type SnapRequest, type SnapResult, type SnappedPoint, type TraceEdge } from "places-shared/services";
 import { parseShortDistanceAsMeters } from "places-shared/settings";
 import type { UnitsSystem } from "places-shared/units";
-import { isRecord, parseJson } from "places-shared/utils";
+import { arrayOf, isFiniteNumber, isText, optional, shape, isRecord, parseJson } from "places-shared/utils";
 
 export const VALHALLA_MAX_SHAPE_POINTS = 1500;
+
+const number = optional(isFiniteNumber);
+const text = optional(isText);
+
+export const isTraceResponse = shape({
+  shape: text,
+  matched_points: optional(arrayOf(shape({ lat: number, lon: number, type: text, edge_index: number }))),
+  edges: optional(arrayOf(shape({
+    names: optional(arrayOf(isText)), length: number, use: text, surface: text, road_class: text,
+    begin_shape_index: number, end_shape_index: number,
+  }))),
+});
 
 export interface ValhallaTraceEdge {
   names?: string[];
